@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Code Merger Viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      height: 100vh;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .app-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: #9ca3af;
+    }
+
+    .panes {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .pane {
+      background: #020617;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border: 1px solid #1f2937;
+    }
+
+    .pane-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .pane-title {
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    .drop-zone {
+      border: 2px dashed #4b5563;
+      border-radius: 8px;
+      padding: 18px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: #9ca3af;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+
+    .drop-zone.drag-over {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .file-list {
+      margin-top: 10px;
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .file-block {
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .file-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      background: #020617;
+      border-bottom: 1px solid #111827;
+    }
+
+    .file-name {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-meta {
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+
+    .file-code {
+      width: 100%;
+      min-height: 120px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      padding: 10px;
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+      background: #020617;
+      color: #e5e7eb;
+    }
+
+    .file-code:focus {
+      box-shadow: inset 0 0 0 1px #38bdf8;
+    }
+
+    .combined-editor {
+      width: 100%;
+      flex: 1;
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      padding: 10px;
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.82rem;
+      color: #e5e7eb;
+      outline: none;
+      resize: none;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.8rem;
+    }
+
+    .button {
+      border-radius: 999px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      color: #e5e7eb;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s ease, transform 0.05s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .button:hover {
+      background: #0b1120;
+      border-color: #4b5563;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.7);
+      transform: translateY(-0.5px);
+    }
+
+    .button:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+
+    .button-secondary {
+      background: transparent;
+    }
+
+    .small-label {
+      opacity: 0.7;
+    }
+
+    @media (max-width: 900px) {
+      .panes {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div>
+        <div class="app-title">Drag & Drop Code Merger</div>
+        <div class="hint">Drop code files on the left. Each file’s editable content is merged and shown on the right.</div>
+      </div>
+      <div class="hint small-label">Supported: .js, .ts, .tsx, .jsx, .java, .c, .cpp, .cs, .py, .txt and other text-based files</div>
+    </header>
+
+    <main class="panes">
+      <section class="pane" id="left-pane">
+        <div class="pane-header">
+          <div class="pane-title">Files & Individual Code</div>
+          <div class="toolbar">
+            <button class="button" id="browse-btn" type="button">
+              <span>Browse files</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="drop-zone" class="drop-zone">
+          <strong>Drop files here</strong><br />
+          <span>or click “Browse files” to select them</span>
+        </div>
+        <input id="file-input" class="file-input" type="file" multiple />
+
+        <div id="file-list" class="file-list"></div>
+      </section>
+
+      <section class="pane">
+        <div class="pane-header">
+          <div class="pane-title">Merged Output (Editable)</div>
+          <div class="toolbar">
+            <button class="button button-secondary" id="regen-btn" type="button">Regenerate from left</button>
+          </div>
+        </div>
+        <textarea id="combined-editor" class="combined-editor" spellcheck="false" placeholder="Merged code will appear here..."></textarea>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('file-input');
+      const browseBtn = document.getElementById('browse-btn');
+      const fileListEl = document.getElementById('file-list');
+      const combinedEditor = document.getElementById('combined-editor');
+      const regenBtn = document.getElementById('regen-btn');
+
+      /** @type {{ id: number; name: string; content: string; size: number; type: string }[]} */
+      let filesState = [];
+      let idCounter = 1;
+
+      function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        files.forEach((file) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const text = typeof reader.result === 'string' ? reader.result : '';
+            filesState.push({
+              id: idCounter++,
+              name: file.name,
+              content: text,
+              size: file.size,
+              type: file.type || 'text/plain',
+            });
+            renderFileList();
+            regenerateCombined();
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      function renderFileList() {
+        fileListEl.innerHTML = '';
+        if (!filesState.length) {
+          const empty = document.createElement('div');
+          empty.style.fontSize = '0.85rem';
+          empty.style.color = '#6b7280';
+          empty.textContent = 'No files loaded yet.';
+          fileListEl.appendChild(empty);
+          return;
+        }
+
+        filesState.forEach((file) => {
+          const block = document.createElement('div');
+          block.className = 'file-block';
+
+          const header = document.createElement('div');
+          header.className = 'file-header';
+
+          const name = document.createElement('div');
+          name.className = 'file-name';
+          name.textContent = file.name;
+
+          const meta = document.createElement('div');
+          meta.className = 'file-meta';
+          meta.textContent = formatBytes(file.size);
+
+          header.appendChild(name);
+          header.appendChild(meta);
+
+          const textarea = document.createElement('textarea');
+          textarea.className = 'file-code';
+          textarea.value = file.content;
+          textarea.spellcheck = false;
+          textarea.addEventListener('input', (e) => {
+            file.content = e.target.value;
+          });
+          textarea.addEventListener('change', () => {
+            regenerateCombined();
+          });
+
+          block.appendChild(header);
+          block.appendChild(textarea);
+          fileListEl.appendChild(block);
+        });
+      }
+
+      function regenerateCombined() {
+        if (!filesState.length) {
+          combinedEditor.value = '';
+          return;
+        }
+        const parts = filesState.map((file) => {
+          return (
+            'File name: ' + file.name + '\n' +
+            'Code:\n' +
+            file.content + '\n' +
+            '---\n'
+          );
+        });
+        combinedEditor.value = parts.join('\n');
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes && bytes !== 0) return '';
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        if (bytes === 0) return '0 B';
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        const value = bytes / Math.pow(1024, i);
+        return value.toFixed(value < 10 && i > 0 ? 1 : 0) + ' ' + sizes[i];
+      }
+
+      // Drag & drop
+      ;['dragenter', 'dragover'].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.add('drag-over');
+        });
+      });
+
+      ;['dragleave', 'drop'].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (eventName !== 'drop') {
+            dropZone.classList.remove('drag-over');
+          }
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        dropZone.classList.remove('drag-over');
+        const dt = e.dataTransfer;
+        if (!dt) return;
+        if (dt.items && dt.items.length) {
+          const files = [];
+          for (let i = 0; i < dt.items.length; i++) {
+            const item = dt.items[i];
+            if (item.kind === 'file') {
+              const file = item.getAsFile();
+              if (file) files.push(file);
+            }
+          }
+          handleFiles(files);
+        } else if (dt.files && dt.files.length) {
+          handleFiles(dt.files);
+        }
+      });
+
+      // Browse button
+      browseBtn.addEventListener('click', () => {
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const input = e.target;
+        handleFiles(input.files);
+        input.value = '';
+      });
+
+      // Regenerate combined from left
+      regenBtn.addEventListener('click', () => {
+        regenerateCombined();
+      });
+
+      // Initial render
+      renderFileList();
+    })();
+  </script>
+</body>
+</html>
